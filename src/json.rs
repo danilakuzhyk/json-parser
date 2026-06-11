@@ -1,38 +1,68 @@
 use thiserror::Error;
+/// Represents a key-value pair inside a JSON object.
 #[derive(Debug)]
 pub struct KeyPair {
     key: String,
     value: Value,
 }
+/// All possible data types supported by the JSON standard.
 #[derive(Debug)]
 pub enum Value {
+    /// A string value, enclosed in double quotes, e.g. `"hello"`.
     String(String),
+    /// A floating-point number, e.g., `3.14`, `-42` or `2E12`.
     Number(f64),
+    /// A JSON object, which is an ordered collection of [KeyPair]s.
     Object(Vec<KeyPair>),
+    /// A JSON array, which is an ordered list of [Value]s.
     Array(Vec<Value>),
+    /// A boolean value: `true` or `false`.
     Bool(bool),
+    /// A `null` value representing the absence of a value.
     Null,
 }
+/// Errors during `get_json` parsing
 #[derive(Error, Debug)]
 pub enum JsonError {
+    /// The opening curly brace `{` is missing.
     #[error("Expected '{{'")]
     ExpectedObjectStart,
+    /// The closing curly brace `}` is missing.
     #[error("Expected '}}'")]
     ExpectedObjectEnd,
+    /// The opening square bracket `[` is missing.
     #[error("Expected '['")]
     ExpectedArrayStart,
+    /// The opening square bracket `]` is missing
     #[error("Expected ']'")]
     ExpectedArrayEnd,
+    /// A colon `:` separating a key and a value in an object is missing.
     #[error("Expected ':'")]
     ExpectedColon,
+    /// A comma `,` separating elements in an array or pairs in an object is missing.
     #[error("Expected ','")]
     ExpectedComma,
+    /// The object key is invalid (e.g., it is not a valid string or is ___missing quotes___).
     #[error("Invalid key")]
     InvalidKey,
+    ///
     #[error("Invalid value")]
     InvalidValue,
 }
-
+/// Parses a string slice into a top-level JSON [Value::Object]).
+///
+/// Expects a string representing a valid JSON object wrapped in `{...}`.
+///
+/// ## Errors
+/// Returns a [JsonError] if the string is empty, contains trailing data
+/// after the main object, or violates JSON syntax rules.
+///
+/// ## Examples
+/// ```rust
+/// let json = r#"{ "status": "ok", "code": 200 }"#;
+/// let result = get_json(json);
+/// assert!(result.is_ok());
+/// ```
 pub fn get_json(s: &str) -> Result<Vec<KeyPair>, JsonError> {
     let (remains, obj) = parse_object(s.trim())?; //Допущение что можно вначале и в конце пустое пространство, иначе - убираю trim
     if !remains.is_empty() {
