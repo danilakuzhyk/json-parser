@@ -256,22 +256,25 @@ fn parse_bool_null(s: &str) -> Result<(&str, Value), JsonError> {
 
 fn parse_value(s: &str) -> Result<(&str, Value), JsonError> {
     let s = s.trim_start();
-    let pair = if s.starts_with('"') {
-        let (new_s, string) = parse_string(s)?;
-        (new_s, Value::String(string))
-    } else if s.starts_with(&['1', '2', '3', '4', '5', '6', '7', '8', '9']) {
-        let (new_s, number) = parse_number(s)?;
-        (new_s, Value::Number(number))
-    } else if s.starts_with('[') {
-        let (new_s, array) = parse_array(s)?;
-        (new_s, Value::Array(array))
-    } else if s.starts_with('{') {
-        let (new_s, obj) = parse_object(s)?;
-        (new_s, Value::Object(obj))
-    } else if s.starts_with(&['t', 'f', 'n']) {
-        parse_bool_null(s)?
-    } else {
-        return Err(JsonError::InvalidValue);
+    let (s, value) = match s.chars().next().ok_or(JsonError::InvalidValue)? {
+        '"' => {
+            let (new_s, string) = parse_string(s)?;
+            (new_s, Value::String(string))
+        },
+        '1'..'9' => {
+            let (new_s, number) = parse_number(s)?;
+            (new_s, Value::Number(number))
+        },
+        '[' => {
+            let (new_s, array) = parse_array(s)?;
+            (new_s, Value::Array(array))
+        },
+        '{' => {
+            let (new_s, obj) = parse_object(s)?;
+            (new_s, Value::Object(obj))
+        },
+        't' | 'f' | 'n' => parse_bool_null(s)?,
+        _ => return Err(JsonError::InvalidValue),
     };
     Ok((pair.0.trim_start(), pair.1))
 }
