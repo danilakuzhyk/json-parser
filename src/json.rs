@@ -242,3 +242,134 @@ fn parse_value(s: &str) -> Result<(&str, Value), JsonError> {
     };
     Ok((pair.0.trim_start(), pair.1))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_smoke_valid_json_01() {
+        let json_str = r#"
+        {
+            "name": "Rust",
+            "year": 2015,
+            "is_awesome": true,
+            "features": ["borrow checker", "zero-cost abstractions", null],
+            "meta": {
+                "version": 1.80
+            }
+        }
+        "#;
+        let result = get_json(json_str);
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_smoke_valid_json_02() {
+        let json_str = r#"{
+    "glossary": {
+        "title": "example glossary",
+        "GlossDiv": {
+            "title": "S",
+            "GlossList": {
+                "GlossEntry": {
+                    "ID": "SGML",
+                    "SortAs": "SGML",
+                    "GlossTerm": "Standard Generalized Markup Language",
+                    "Acronym": "SGML",
+                    "Abbrev": "ISO 8879:1986",
+                    "GlossDef": {
+                        "para": "A meta-markup language, used to create markup languages such as DocBook.",
+                        "GlossSeeAlso": ["GML", "XML"]
+                    },
+                    "GlossSee": "markup"
+                }
+            }
+        }
+    }
+}"#;
+        let result = get_json(json_str);
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_smoke_valid_json_03() {
+        let json_str = r##"{
+    "code_snippet": "Использование макроса: println!(r#\"Hello \"World\"\"#);",
+    "regex": "Сложная регулярка: \\d{4}-\\d{2}-\\d{2} # это дата",
+    "unicode_test": "Привет, мир! ",
+    "escaped_quotes": "Здесь есть \"кавычки внутри кавычек\""
+}"##;
+        let result = get_json(json_str);
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_smoke_valid_json_len() {
+        let json_str = r#"
+        {
+            "name": "Rust",
+            "year": 2015,
+            "is_awesome": true,
+            "features": ["borrow checker", "zero-cost abstractions", null],
+            "meta": {
+                "version": 1.80
+            }
+        }
+        "#;
+        let parsed = get_json(json_str).unwrap();
+        assert_eq!(parsed.len(), 5);
+    }
+
+    #[test]
+    fn test_empty_object() {
+        let json_str = "{}";
+        let result = get_json(json_str);
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_empty_object_len() {
+        let json_str = "{}";
+        let result = get_json(json_str).unwrap();
+        assert!(result.is_empty());
+    }
+
+    #[test]
+    fn test_object_with_empty_array() {
+        let json_str = r#" { "data": [] } "#;
+        let result = get_json(json_str);
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_error_missing_brace() {
+        let json_str = r#"{ "key": "value" "#;
+        let result = get_json(json_str);
+        assert!(matches!(result, Err(JsonError::ExpectedObjectEnd)));
+    }
+
+    #[test]
+    fn test_error_trailing_comma() {
+        let json_str = r#"{ "list": [1, 2, ] }"#;
+        let result = get_json(json_str);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_bad_string() {
+        let json_str = r#"{ "list": "What\" }"#;
+        let result = get_json(json_str);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_error_bad_number() {
+        let bad_num_01 = r#"{ "code": 0123 }"#;
+        assert!(get_json(bad_num_01).is_err());
+        let bad_num_02 = r#"{ "code": 123..12 }"#;
+        assert!(get_json(bad_num_02).is_err());
+        let bad_num_03 = r#"{ "code": 1E100.02 }"#;
+        assert!(get_json(bad_num_03).is_err());
+    }
+}
