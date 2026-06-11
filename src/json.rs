@@ -43,6 +43,10 @@ fn parse_object(s: &str) -> Result<(&str, Vec<KeyPair>), JsonError> {
     }
     let mut obj = Vec::new();
     let mut s = s[1..].trim_start();
+    if s.starts_with('}') {
+        s = &s[1..].trim_start();
+        return Ok((s, obj));
+    }
     loop {
         let (new_s, key_pair) = parse_key_pair(s)?;
         obj.push(key_pair);
@@ -69,7 +73,13 @@ fn parse_key_pair(s: &str) -> Result<(&str, KeyPair), JsonError> {
     }
     let s = s[1..].trim_start();
     let (s, value) = parse_value(s)?;
-    Ok((s, KeyPair(key, value)))
+    Ok((
+        s,
+        KeyPair {
+            key: key,
+            value: value,
+        },
+    ))
 }
 
 fn parse_string(s: &str) -> Result<(&str, String), JsonError> {
@@ -101,13 +111,15 @@ fn parse_string(s: &str) -> Result<(&str, String), JsonError> {
                             let mut code = 0u32;
                             for _ in 0..4 {
                                 if let Some((_, hex_digit)) = chars.next() {
-                                    let val = hex_digit.to_digit(16).ok_or(JsonError::InvalidValue)?;
+                                    let val =
+                                        hex_digit.to_digit(16).ok_or(JsonError::InvalidValue)?;
                                     code = (code << 4) | val;
                                 } else {
                                     return Err(JsonError::InvalidValue);
                                 }
                             }
-                            let decoded_char = std::char::from_u32(code).ok_or(JsonError::InvalidValue)?;
+                            let decoded_char =
+                                std::char::from_u32(code).ok_or(JsonError::InvalidValue)?;
                             result.push(decoded_char);
                         }
                         _ => return Err(JsonError::InvalidValue),
@@ -163,7 +175,9 @@ fn parse_number(s: &str) -> Result<(&str, f64), JsonError> {
         }
     }
     let num_str = &s[..len];
-    let val = num_str.parse::<f64>().map_err(|_| JsonError::InvalidValue)?;
+    let val = num_str
+        .parse::<f64>()
+        .map_err(|_| JsonError::InvalidValue)?;
     Ok((&s[len..], val))
 }
 
@@ -173,6 +187,10 @@ fn parse_array(s: &str) -> Result<(&str, Vec<Value>), JsonError> {
     }
     let mut s = s[1..].trim_start();
     let mut array = Vec::new();
+    if s.starts_with(']') {
+        s = &s[1..].trim_start();
+        return Ok((s, array));
+    }
     while !s.is_empty() {
         let (new_s, value) = parse_value(s)?;
         array.push(value);
